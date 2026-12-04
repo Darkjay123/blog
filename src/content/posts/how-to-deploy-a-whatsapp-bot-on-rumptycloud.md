@@ -19,7 +19,7 @@ tags:
 draft: false
 ---
 
-In Nigeria, and honestly across most of Africa, the app your users already have open is WhatsApp. A bot that answers there reaches people no new download ever will. In this guide, we will build a small WhatsApp bot in Node.js using the Meta Cloud API, deploy it to RumptyCloud, and wire Meta to it. The Telegram shape covers the deploy; the new part is Meta's webhook handshake, so we will take that slowly.
+In Nigeria, and honestly across most of Africa, the app your users already have open is WhatsApp. A bot that answers there reaches people no new download ever will. In this guide, we will build a small WhatsApp bot in Node.js using the Meta Cloud API, deploy it to RumptyCloud, and wire Meta to it. The [Telegram shape](https://blog.rumptycloud.com/blog/how-to-deploy-a-telegram-bot-on-rumptycloud/) covers the deploy; the new part is Meta's webhook handshake, so we will take that slowly.
 
 ## What you will need
 
@@ -55,7 +55,7 @@ app.post("/webhook", (req, res) => {
     for (const change of entry.changes || []) {
       for (const msg of change.value?.messages || []) {
         if (msg.type === "text") {
-          reply(msg.from, `Hello! I am live on RumptyCloud. You said: ${msg.text.body}`);
+          reply(msg.from, `Hello! I am live on RumptyCloud. You said: ${msg.text.body}`).catch((err) => console.error("reply failed:", err));
         }
       }
     }
@@ -94,7 +94,7 @@ Three details in this file matter for a clean deployment:
 - The `/health` endpoint gives the platform a path to health-check.
 - The webhook handler answers `200` immediately, before the reply is sent. Meta marks a webhook delivery failed if it times out or gets anything other than a 200, then retries it. If you wait for the WhatsApp API call to finish before responding, a slow reply can double your messages.
 
-Add a `package.json` with `"start": "node server.js"` and Express as a dependency, then push the repo to GitHub.
+Add a `package.json` with `"start": "node server.js"`, Express as a dependency, and `"engines": { "node": ">=18" }` (the code uses built-in `fetch`, which needs Node 18 or newer), then push the repo to GitHub.
 
 ## 2. Get your WhatsApp credentials
 
@@ -133,15 +133,14 @@ Now send a message from your test phone to the test number. The reply proves the
 
 ## 5. Keep it healthy
 
-Three habits keep a WhatsApp bot stable in production:
+Four habits keep a WhatsApp bot stable in production:
 
 - **Watch the logs.** The deployment's **Logs** tab shows every webhook delivery and every stack trace. If messages stop arriving, the first place to look is whether Meta's POSTs are reaching you at all.
 - **Treat tokens as secrets.** If the WhatsApp token ever leaks, rotate it in Business Settings, update `WHATSAPP_TOKEN` in the Env tab, and redeploy. Tokens are credentials to your users' chats; they belong in the Env tab, never in the repo.
 - **Know your numbers.** The test number only talks to the five recipients you added, and replies to a user are free within 24 hours of their last message. Business-initiated conversations outside that window use template messages and are billed, so check Meta's pricing page before you build a daily blast.
-
 - **Verify it is really Meta.** Every webhook delivery is signed with your app secret in the `X-Hub-Signature-256` header (an HMAC-SHA256 of the raw body). Once real users are talking to the bot, check that signature before trusting a message; it is the one guard against someone POSTing fake messages at your public URL.
 
-One platform-level note: on plans with scale-to-zero, the deployment sleeps after a few idle minutes and a cold start adds a few seconds to the first request. Meta retries failed deliveries, so occasional sleeps mostly heal themselves, but for a bot that must never miss a message, pick a runtime size that stays awake. Our guide on choosing a runtime size covers the trade-off.
+One platform-level note: on plans with scale-to-zero, the deployment sleeps after a few idle minutes and a cold start adds a few seconds to the first request. Meta retries failed deliveries, so occasional sleeps mostly heal themselves, but for a bot that must never miss a message, pick a runtime size that stays awake. Our [guide on choosing a runtime size](https://blog.rumptycloud.com/blog/choosing-a-runtime-size-on-rumptycloud/) covers the trade-off.
 
 ## Wrapping up
 
